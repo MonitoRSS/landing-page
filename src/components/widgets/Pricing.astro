@@ -20,6 +20,22 @@ const {
 // Capacity stays in the Team card, where it belongs. The live price below uses
 // the same Team base and per-feed add-on basket as the app, including an exact
 // whole-number capacity between the advertised minimum and maximum.
+
+// Premium slots per capacity detent, mirroring PREMIUM_FEED_ALLOWANCES.workspace
+// in MonitoRSS's services/backend-api/src/shared/utils/billing.ts. Keep in sync
+// with the client's shared/workspaceCapacity mirror.
+const PREMIUM_FEED_LADDER = [
+  { capacity: 70, premiumFeeds: 5 },
+  { capacity: 140, premiumFeeds: 10 },
+  { capacity: 300, premiumFeeds: 20 },
+  { capacity: 500, premiumFeeds: 35 },
+  { capacity: 1000, premiumFeeds: 70 },
+  { capacity: 2000, premiumFeeds: 140 },
+];
+
+const premiumFeedsForCapacity = (capacity: number) =>
+  [...PREMIUM_FEED_LADDER].reverse().find((rung) => rung.capacity <= capacity)?.premiumFeeds ??
+  PREMIUM_FEED_LADDER[0].premiumFeeds;
 ---
 
 <style>
@@ -217,6 +233,7 @@ const {
                           class="capacity-disclosure mb-6 rounded-lg border border-gray-200 bg-gray-50 text-left dark:border-border-default dark:bg-emphasized"
                           data-capacity-card={id}
                           data-capacity-options={JSON.stringify(capacityScale)}
+                          data-premium-ladder={JSON.stringify(PREMIUM_FEED_LADDER)}
                           data-min-capacity={capacityScale[0]}
                           data-max-capacity={capacityScale[capacityScale.length - 1]}
                         >
@@ -243,6 +260,9 @@ const {
                               <span class="capacity-feeds font-semibold text-link">{capacityScale[0]}</span> feeds for{' '}
                               <span class="capacity-price font-semibold text-link">&hellip;</span>{' '}
                               <span class="capacity-term lowercase">per month</span>
+                            </p>
+                            <p class="capacity-premium mt-1 text-xs text-gray-600 dark:text-muted">
+                              Includes {premiumFeedsForCapacity(capacityScale[0])} premium feeds.
                             </p>
                             <p class="capacity-announcement sr-only" aria-live="polite" aria-atomic="true"></p>
                             <div class="capacity-picker mt-3" role="radiogroup" aria-label="Team feed capacity">
@@ -635,6 +655,18 @@ const {
     return Number.isFinite(min) && Number.isFinite(max) ? { disclosure: disclosure, min: min, max: max } : null;
   }
 
+  // Premium slots at a capacity: the largest ladder rung at or below it,
+  // mirroring the backend's resolveWorkspacePremiumAllowance walk.
+  function premiumFeedsForCapacity(config, feeds) {
+    var ladder = JSON.parse(config.disclosure.dataset.premiumLadder || '[]');
+
+    for (var i = ladder.length - 1; i >= 0; i--) {
+      if (feeds >= ladder[i].capacity) return ladder[i].premiumFeeds;
+    }
+
+    return ladder.length ? ladder[0].premiumFeeds : 0;
+  }
+
   async function previewTeamCapacityPricing(interval, config) {
     if (teamCapacityPricing[interval]) return teamCapacityPricing[interval];
 
@@ -665,6 +697,7 @@ const {
     var feedsElem = config.disclosure.querySelector('.capacity-feeds');
     var priceElem = config.disclosure.querySelector('.capacity-price');
     var termElem = config.disclosure.querySelector('.capacity-term');
+    var premiumElem = config.disclosure.querySelector('.capacity-premium');
     var summaryPriceElem = config.disclosure.querySelector('.capacity-summary-price');
     var pricing = teamCapacityPricing[interval];
 
@@ -672,6 +705,7 @@ const {
 
     feedsElem.textContent = new Intl.NumberFormat().format(feeds);
     termElem.textContent = interval === 'year' ? 'per year' : 'per month';
+    if (premiumElem) premiumElem.textContent = 'Includes ' + premiumFeedsForCapacity(config, feeds) + ' premium feeds.';
 
     if (!pricing) {
       priceElem.textContent = '…';
@@ -694,6 +728,8 @@ const {
         announcement.textContent =
           new Intl.NumberFormat().format(feeds) +
           ' feeds, ' +
+          premiumFeedsForCapacity(config, feeds) +
+          ' premium feeds, ' +
           formattedPrice +
           (interval === 'year' ? ' per year.' : ' per month.');
       }
