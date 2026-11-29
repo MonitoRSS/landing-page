@@ -319,11 +319,6 @@ const {
   </div>
 
   <div class="text-center text-muted mt-4 text-xs">
-    * Rich content from article pages pulls extra images, links, or thumbnails from each linked article's own
-    webpage. Available on feeds with fewer than 51 articles.
-  </div>
-
-  <div class="text-center text-muted mt-4 text-xs">
     Premium feeds track sources without RSS feeds. Currently supported: Twitter/X and Instagram. Paste a profile
     URL and MonitoRSS delivers new posts to Discord. They count as regular feed slots and are checked about once
     per hour.
@@ -361,16 +356,6 @@ const {
               8,
               Math.min(rect.left, document.documentElement.clientWidth - pop.offsetWidth - 8),
             ) + 'px';
-          // Re-clamp on the next frame: the just-shown popover's measured size
-          // and the scrollbar-adjusted viewport can both shift by a few pixels
-          // once the final layout lands.
-          requestAnimationFrame(function () {
-            var shown = pop.getBoundingClientRect();
-            if (shown.right > document.documentElement.clientWidth - 8) {
-              pop.style.left =
-                Math.max(8, document.documentElement.clientWidth - shown.width - 8) + 'px';
-            }
-          });
           pop.focus();
         } else if (
           document.activeElement === document.body ||
