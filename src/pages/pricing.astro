@@ -49,6 +49,10 @@ enum Price {
             description: 'Custom placeholders',
             unavailable: true,
           },
+          {
+            description: 'Premium feeds',
+            unavailable: true,
+          },
         ],
         callToAction: {
           target: '_blank',
@@ -74,6 +78,10 @@ enum Price {
           },
           {
             description: 'Feeds checked every 2 minutes',
+            icon: 'tabler:check',
+          },
+          {
+            description: '2 premium feeds',
             icon: 'tabler:check',
           },
           {
@@ -112,6 +120,10 @@ enum Price {
           },
           {
             description: 'Add unlimited teammates, free',
+            icon: 'tabler:check',
+          },
+          {
+            description: '5-140 premium feeds',
             icon: 'tabler:check',
           },
           {
@@ -176,6 +188,11 @@ enum Price {
     title="Pricing FAQs"
     columns={1}
     items={[
+      {
+        title: 'What are premium feeds?',
+        description:
+          'Premium feeds let you track sources that don’t publish RSS feeds. Currently supported: Twitter/X and Instagram. Paste a profile URL and MonitoRSS delivers new posts to your Discord. Each premium feed counts as one of your regular feed slots and is checked about once per hour. Personal plans include 2 premium feeds; workspaces scale from 5 up to 140 as capacity grows.',
+      },
       {
         title: "Is a workspace overkill if it's just me?",
         description:
