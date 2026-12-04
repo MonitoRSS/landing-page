@@ -49,6 +49,10 @@ enum Price {
             description: 'Custom placeholders',
             unavailable: true,
           },
+          {
+            description: 'Premium feeds',
+            unavailable: true,
+          },
         ],
         callToAction: {
           target: '_blank',
@@ -75,6 +79,14 @@ enum Price {
           {
             description: 'Feeds checked every 2 minutes',
             icon: 'tabler:check',
+          },
+          {
+            description: '2 premium feeds',
+            icon: 'tabler:check',
+            info: {
+              title: 'Premium feeds',
+              body: 'Track Twitter/X and Instagram profiles without an RSS link. Each premium feed counts as one of your feed slots and is checked about once per hour.',
+            },
           },
           {
             description: 'Branded message delivery',
@@ -115,8 +127,20 @@ enum Price {
             icon: 'tabler:check',
           },
           {
-            description: 'Rich content from article pages*',
+            description: 'From 5 to 140 premium feeds',
             icon: 'tabler:check',
+            info: {
+              title: 'Premium feeds',
+              body: "Track Twitter/X and Instagram profiles without an RSS link. Each premium feed counts as one of the workspace's feed slots and is checked about once per hour. Higher capacity includes more premium feeds.",
+            },
+          },
+          {
+            description: 'Rich content from article pages',
+            icon: 'tabler:check',
+            info: {
+              title: 'Rich content from article pages',
+              body: "Pull extra images, links, or thumbnails from each linked article's own webpage. Available on feeds with fewer than 51 articles.",
+            },
           },
         ],
         callToAction: {
@@ -176,6 +200,11 @@ enum Price {
     title="Pricing FAQs"
     columns={1}
     items={[
+      {
+        title: 'What are premium feeds?',
+        description:
+          'Premium feeds let you track sources that don’t publish RSS feeds. Currently supported: Twitter/X and Instagram. Paste a profile URL and MonitoRSS delivers new posts to your Discord. Each premium feed counts as one of your regular feed slots and is checked about once per hour. Personal plans include 2 premium feeds; workspaces scale from 5 up to 140 as capacity grows.',
+      },
       {
         title: "Is a workspace overkill if it's just me?",
         description:

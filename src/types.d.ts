@@ -136,6 +136,9 @@ export interface Item {
   image?: Image;
   unavailable?: boolean
   partlyAvailable?: boolean
+  // When present, the row renders an accessible info popover (native Popover
+  // API) after the description, matching the client's FeatureInfoPopover.
+  info?: { title: string; body: string };
 }
 
 export interface Price {

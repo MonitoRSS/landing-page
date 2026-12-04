@@ -20,6 +20,22 @@ const {
 // Capacity stays in the Team card, where it belongs. The live price below uses
 // the same Team base and per-feed add-on basket as the app, including an exact
 // whole-number capacity between the advertised minimum and maximum.
+
+// Premium slots per capacity detent, mirroring PREMIUM_FEED_ALLOWANCES.workspace
+// in MonitoRSS's services/backend-api/src/shared/utils/billing.ts. Keep in sync
+// with the client's shared/workspaceCapacity mirror.
+const PREMIUM_FEED_LADDER = [
+  { capacity: 70, premiumFeeds: 5 },
+  { capacity: 140, premiumFeeds: 10 },
+  { capacity: 300, premiumFeeds: 20 },
+  { capacity: 500, premiumFeeds: 35 },
+  { capacity: 1000, premiumFeeds: 70 },
+  { capacity: 2000, premiumFeeds: 140 },
+];
+
+const premiumFeedsForCapacity = (capacity: number) =>
+  [...PREMIUM_FEED_LADDER].reverse().find((rung) => rung.capacity <= capacity)?.premiumFeeds ??
+  PREMIUM_FEED_LADDER[0].premiumFeeds;
 ---
 
 <style>
@@ -150,7 +166,7 @@ const {
                       {items && (
                         <ul role="list" class="my-8 md:my-10 space-y-2 text-left">
                           {items.map(
-                            ({ description, icon, unavailable, partlyAvailable }) =>
+                            ({ description, icon, unavailable, partlyAvailable, info }, itemIndex) =>
                               description && (
                                 <li class="mb-1.5 flex items-start space-x-3 leading-7">
                                   {!unavailable && !partlyAvailable && (
@@ -171,7 +187,42 @@ const {
                                       <Icon name={'tabler:exclamation-mark'} class="w-5 h-5 font-bold p-1 text-page" />
                                     </div>
                                   )}
-                                  <span>{description}</span>
+                                  <span class="inline-flex flex-wrap items-center gap-1">
+                                    {description}
+                                    {info && (
+                                      <button
+                                        type="button"
+                                        class="inline-flex rounded text-muted hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                                        aria-label={`About ${info.title.toLowerCase()}`}
+                                        aria-expanded="false"
+                                        popovertarget={`info-popover-${id}-${itemIndex}`}
+                                      >
+                                        <Icon name="tabler:help" class="w-4 h-4" />
+                                      </button>
+                                    )}
+                                  </span>
+                                  {info && (
+                                    <div
+                                      id={`info-popover-${id}-${itemIndex}`}
+                                      popover
+                                      tabindex="-1"
+                                      class="fixed inset-auto m-0 w-80 max-w-[calc(100vw-2.5rem)] rounded-lg border border-gray-200 bg-white p-4 text-left text-default shadow-lg dark:border-border-default dark:bg-panel"
+                                    >
+                                      <div class="flex items-start justify-between gap-2">
+                                        <h4 class="text-sm font-semibold">{info.title}</h4>
+                                        <button
+                                          type="button"
+                                          class="text-muted hover:text-primary"
+                                          aria-label={`Close ${info.title.toLowerCase()} info`}
+                                          popovertarget={`info-popover-${id}-${itemIndex}`}
+                                          popovertargetaction="hide"
+                                        >
+                                          <Icon name="tabler:x" class="w-4 h-4" />
+                                        </button>
+                                      </div>
+                                      <p class="mt-2 text-sm text-muted">{info.body}</p>
+                                    </div>
+                                  )}
                                 </li>
                               )
                           )}
@@ -182,6 +233,7 @@ const {
                           class="capacity-disclosure mb-6 rounded-lg border border-gray-200 bg-gray-50 text-left dark:border-border-default dark:bg-emphasized"
                           data-capacity-card={id}
                           data-capacity-options={JSON.stringify(capacityScale)}
+                          data-premium-ladder={JSON.stringify(PREMIUM_FEED_LADDER)}
                           data-min-capacity={capacityScale[0]}
                           data-max-capacity={capacityScale[capacityScale.length - 1]}
                         >
@@ -208,6 +260,9 @@ const {
                               <span class="capacity-feeds font-semibold text-link">{capacityScale[0]}</span> feeds for{' '}
                               <span class="capacity-price font-semibold text-link">&hellip;</span>{' '}
                               <span class="capacity-term lowercase">per month</span>
+                            </p>
+                            <p class="capacity-premium mt-1 text-xs text-gray-600 dark:text-muted">
+                              Includes {premiumFeedsForCapacity(capacityScale[0])} premium feeds.
                             </p>
                             <p class="capacity-announcement sr-only" aria-live="polite" aria-atomic="true"></p>
                             <div class="capacity-picker mt-3" role="radiogroup" aria-label="Team feed capacity">
@@ -284,8 +339,9 @@ const {
   </div>
 
   <div class="text-center text-muted mt-4 text-xs">
-    * Rich content from article pages pulls extra images, links, or thumbnails from each linked article's own
-    webpage. Available on feeds with fewer than 51 articles.
+    Premium feeds track sources without RSS feeds. Currently supported: Twitter/X and Instagram. Paste a profile
+    URL and MonitoRSS delivers new posts to Discord. They count as regular feed slots and are checked about once
+    per hour.
   </div>
 
   <div class="text-center text-muted mt-4">
@@ -293,6 +349,52 @@ const {
     subscription-related inquiries.
   </div>
 </WidgetWrapper>
+<script is:inline>
+  // Pricing info popovers run on the native Popover API (light dismiss and
+  // Escape are free). Top-layer elements position against the viewport, so the
+  // script also places each popover under its trigger (flipping above when the
+  // viewport bottom is near), syncs trigger aria-expanded, moves focus in on
+  // open and back to the trigger after a keyboard close, and closes on scroll.
+  document
+    .querySelectorAll('button[popovertarget]:not([popovertargetaction])')
+    .forEach(function (trigger) {
+      var pop = document.getElementById(trigger.getAttribute('popovertarget'));
+      if (!pop || !pop.hasAttribute('popover')) return;
+      pop.addEventListener('beforetoggle', function (event) {
+        trigger.setAttribute('aria-expanded', event.newState === 'open' ? 'true' : 'false');
+      });
+      pop.addEventListener('toggle', function (event) {
+        if (event.newState === 'open') {
+          var rect = trigger.getBoundingClientRect();
+          var top =
+            rect.bottom + pop.offsetHeight + 8 > window.innerHeight
+              ? rect.top - pop.offsetHeight - 8
+              : rect.bottom + 8;
+          pop.style.top = Math.max(8, top) + 'px';
+          pop.style.left =
+            Math.max(
+              8,
+              Math.min(rect.left, document.documentElement.clientWidth - pop.offsetWidth - 8),
+            ) + 'px';
+          pop.focus();
+        } else if (
+          document.activeElement === document.body ||
+          document.activeElement === pop
+        ) {
+          trigger.focus();
+        }
+      });
+    });
+  window.addEventListener(
+    'scroll',
+    function () {
+      document.querySelectorAll(':popover-open').forEach(function (pop) {
+        pop.hidePopover();
+      });
+    },
+    { passive: true },
+  );
+</script>
 <script is:inline src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
 
 <script is:inline>
@@ -553,6 +655,18 @@ const {
     return Number.isFinite(min) && Number.isFinite(max) ? { disclosure: disclosure, min: min, max: max } : null;
   }
 
+  // Premium slots at a capacity: the largest ladder rung at or below it,
+  // mirroring the backend's resolveWorkspacePremiumAllowance walk.
+  function premiumFeedsForCapacity(config, feeds) {
+    var ladder = JSON.parse(config.disclosure.dataset.premiumLadder || '[]');
+
+    for (var i = ladder.length - 1; i >= 0; i--) {
+      if (feeds >= ladder[i].capacity) return ladder[i].premiumFeeds;
+    }
+
+    return ladder.length ? ladder[0].premiumFeeds : 0;
+  }
+
   async function previewTeamCapacityPricing(interval, config) {
     if (teamCapacityPricing[interval]) return teamCapacityPricing[interval];
 
@@ -583,6 +697,7 @@ const {
     var feedsElem = config.disclosure.querySelector('.capacity-feeds');
     var priceElem = config.disclosure.querySelector('.capacity-price');
     var termElem = config.disclosure.querySelector('.capacity-term');
+    var premiumElem = config.disclosure.querySelector('.capacity-premium');
     var summaryPriceElem = config.disclosure.querySelector('.capacity-summary-price');
     var pricing = teamCapacityPricing[interval];
 
@@ -590,6 +705,7 @@ const {
 
     feedsElem.textContent = new Intl.NumberFormat().format(feeds);
     termElem.textContent = interval === 'year' ? 'per year' : 'per month';
+    if (premiumElem) premiumElem.textContent = 'Includes ' + premiumFeedsForCapacity(config, feeds) + ' premium feeds.';
 
     if (!pricing) {
       priceElem.textContent = '…';
@@ -612,6 +728,8 @@ const {
         announcement.textContent =
           new Intl.NumberFormat().format(feeds) +
           ' feeds, ' +
+          premiumFeedsForCapacity(config, feeds) +
+          ' premium feeds, ' +
           formattedPrice +
           (interval === 'year' ? ' per year.' : ' per month.');
       }
