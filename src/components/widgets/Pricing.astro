@@ -1,9 +1,9 @@
 ---
 import { Icon } from 'astro-icon/components';
-import Button from '~/components/ui/Button.astro';
 import Headline from '~/components/ui/Headline.astro';
 import WidgetWrapper from '~/components/ui/WidgetWrapper.astro';
 import type { Pricing } from '~/types';
+import { premiumFeedPolicy, formatPremiumRefreshLabel } from '~/utils/premium-feed-policy';
 
 const {
   title = '',
@@ -17,21 +17,16 @@ const {
   bg = await Astro.slots.render('bg'),
 } = Astro.props as Pricing;
 
-// Capacity stays in the Team card, where it belongs. The live price below uses
-// the same Team base and per-feed add-on basket as the app, including an exact
-// whole-number capacity between the advertised minimum and maximum.
+const maxTeamCapacity = Math.max(...(prices.find(({ capacityScale }) => capacityScale?.length)?.capacityScale ?? [0]));
 
-// Premium slots per capacity detent, mirroring PREMIUM_FEED_ALLOWANCES.workspace
-// in MonitoRSS's services/backend-api/src/shared/utils/billing.ts. Keep in sync
-// with the client's shared/workspaceCapacity mirror.
-const PREMIUM_FEED_LADDER = [
-  { capacity: 70, premiumFeeds: 5 },
-  { capacity: 140, premiumFeeds: 10 },
-  { capacity: 300, premiumFeeds: 20 },
-  { capacity: 500, premiumFeeds: 35 },
-  { capacity: 1000, premiumFeeds: 70 },
-  { capacity: 2000, premiumFeeds: 140 },
-];
+const PREMIUM_FEED_LADDER = premiumFeedPolicy.workspace.map(({ totalFeeds, premiumSlots }) => ({
+  capacity: totalFeeds,
+  premiumFeeds: premiumSlots,
+}));
+
+const freePremiumRefresh = formatPremiumRefreshLabel(Math.max(premiumFeedPolicy.freePersonal.minimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds));
+const paidPremiumRefresh = formatPremiumRefreshLabel(Math.max(premiumFeedPolicy.paidPlanMinimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds));
+const personalPremiumRefresh = formatPremiumRefreshLabel(Math.max(premiumFeedPolicy.personal.minimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds));
 
 const premiumFeedsForCapacity = (capacity: number) =>
   [...PREMIUM_FEED_LADDER].reverse().find((rung) => rung.capacity <= capacity)?.premiumFeeds ??
@@ -43,17 +38,61 @@ const premiumFeedsForCapacity = (capacity: number) =>
     transform: translateX(100%);
   }
 
+  input:focus-visible ~ .monthly-yearly-bg {
+    outline: 3px solid #93b9ff;
+    outline-offset: 3px;
+  }
+
   input:checked ~ .monthly-yearly-bg {
     background: rgb(34 197 94);
   }
 
-  /* Rotate the disclosure chevron when the sizer is open. */
-  .capacity-disclosure[open] .capacity-chevron {
-    transform: rotate(180deg);
-  }
-
-  .capacity-disclosure summary::-webkit-details-marker {
-    display: none;
+  .comparison-table th, .comparison-table td { padding: 1rem 1.25rem; vertical-align: top; }
+  .comparison-table thead th { font-weight: 600; }
+  .comparison-table tbody tr { border-top: 1px solid rgb(128 128 128 / .2); }
+  .comparison-table tbody th { width: 25%; font-weight: 600; }
+  .comparison-table td { width: 25%; }
+  .comparison-table .team-column { background: rgb(37 99 235 / .08); }
+  .comparison-table .availability { display: inline-flex; align-items: center; justify-content: center; height: 1.5rem; width: 1.5rem; border-radius: 50%; }
+  .comparison-table .available { color: #166534; background: rgb(34 197 94 / .12); }
+  :global(.dark) .comparison-table .available { color: #86efac; }
+  .comparison-table .unavailable { color: #a9adb8; background: rgb(128 128 128 / .12); }
+  .capacity-value { display: inline-flex; align-items: baseline; gap: .6rem; }
+  .capacity-range { display: block; margin-top: .35rem; }
+  .plan-header { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .plan-header-intro { padding: 1.5rem; align-self: end; }
+  .plan-summary { padding: 1.5rem; display: flex; flex-direction: column; align-items: flex-start; }
+  .plan-summary .plan-action { display: inline-flex; align-items: center; justify-content: center; min-height: 2.5rem; margin-top: auto; padding: .5rem .9rem; border: 1px solid rgb(128 128 128 / .4); border-radius: .5rem; font-size: .875rem; font-weight: 600; text-align: center; }
+  .plan-summary .plan-action:focus-visible { outline: 2px solid #638bff; outline-offset: 3px; }
+  .plan-summary .plan-action-featured { border-color: #2563eb; background: #2563eb; color: white; }
+  .comparison-table .comparison-group th { width: auto; padding: 1rem 1.25rem; font-size: .95rem; font-weight: 700; background: rgb(128 128 128 / .12); }
+  .feature-description { display: block; margin-top: .35rem; color: #6b7280; font-size: .875rem; font-weight: 400; line-height: 1.45; }
+  :global(.dark) .feature-description { color: #a5a8b2; }
+  .capacity-dialog { width: min(30rem, calc(100vw - 2rem)); max-height: min(90vh, 46rem); margin: auto; }
+  :global(.dark) .capacity-option:checked + span { color: #b7d6ff; }
+  .capacity-dialog::backdrop { background: rgb(0 0 0 / .6); }
+  .capacity-adjust:focus-visible, .capacity-dialog button:focus-visible { outline: 2px solid #638bff; outline-offset: 3px; }
+  @media (min-width: 640px) { .comparison-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; } }
+  @media (max-width: 639px) {
+    .comparison-shell { overflow: visible !important; }
+    .plan-header { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .plan-header-intro { display: none; }
+    .plan-summary { padding: .9rem .45rem; align-items: center; text-align: center; }
+    .plan-title { height: 4rem; align-content: center; }
+    .plan-summary .plan-action { width: 100%; padding: .4rem .2rem; font-size: .875rem; line-height: 1.2; }
+    .comparison-table .comparison-group th { grid-column: 1 / -1; padding: .9rem 1rem; }
+    .comparison-table .team-column { background: transparent; }
+    .comparison-table tbody tr { border-color: rgb(128 128 128 / .14); }
+    .capacity-range { display: none; }
+    .comparison-table, .comparison-table thead, .comparison-table tbody { display: block; }
+    .comparison-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+    .comparison-shell.show-sticky-plans .comparison-table thead { position: sticky; top: 68px; z-index: 10; width: auto; height: auto; overflow: visible; clip: auto; }
+    .comparison-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .comparison-table th, .comparison-table td { width: auto !important; padding: .65rem .5rem; }
+    .comparison-table thead th:first-child { display: none; }
+    .comparison-table thead th { text-align: center; }
+    .comparison-table tbody th { grid-column: 1 / -1; padding: 1.15rem 1rem .3rem; }
+    .comparison-table td { text-align: center; font-size: .875rem; line-height: 1.4; padding: .65rem .5rem 1.15rem; }
   }
 </style>
 <WidgetWrapper id={id} isDark={isDark} containerClass={`max-w-7xl mx-auto ${classes?.container ?? ''}`} bg={bg}>
@@ -63,7 +102,7 @@ const premiumFeedsForCapacity = (capacity: number) =>
     <!-- toggle -->
     <div class="relative">
       <!-- input -->
-      <input type="checkbox" id="termToggle" class="sr-only" />
+      <input type="checkbox" id="termToggle" class="sr-only" aria-label="Yearly billing" />
       <!-- line -->
       <div class="monthly-yearly-bg block bg-emphasized w-14 h-8 rounded-full transition"></div>
       <!-- dot -->
@@ -72,7 +111,7 @@ const premiumFeedsForCapacity = (capacity: number) =>
     <!-- label -->
     <div class="flex items-center gap-2">
       Yearly
-      <!-- <span class="inline-flex items-center rounded-lg bg-green-50 px-2 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">Save 15%!</span> -->
+      <!-- <span class="inline-flex items-center rounded-lg bg-green-50 px-2 py-1 text-sm font-medium text-green-700 ring-1 ring-inset ring-green-600/20">Save 15%!</span> -->
     </div>
   </label>
   <div class="flex justify-center text-sm text-success mt-2 mb-16">
@@ -81,187 +120,81 @@ const premiumFeedsForCapacity = (capacity: number) =>
       >Save 15% with a yearly plan!</span
     >
   </div>
-  <div class="flex items-stretch justify-center">
-    <div
-      class="flex flex-wrap sm:grid grid-cols-3 gap-4 dark:text-default sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3"
-    >
-      {
-        prices &&
-          prices.map(
-            ({
-              id,
-              title,
-              subtitle,
-              priceMonthly,
-              priceYearly,
-              pricePrefix,
-              priceNote,
-              items,
-              callToAction,
-              capacityScale,
-              hasRibbon = false,
-              ribbonTitle,
-              isHighlighted = false,
-            }) => (
-              <div class="col-span-3 mx-auto flex w-full justify-center sm:col-span-1 sm:justify-stretch md:col-span-1 lg:col-span-1 xl:col-span-1">
-                {priceMonthly && priceYearly && (
-                  <div
-                    class={`rounded-lg backdrop-blur border bg-white dark:bg-panel shadow px-6 py-8 flex w-full max-w-sm flex-col justify-between text-center ${isHighlighted ? 'border-2 border-primary' : 'border-gray-200 dark:border-border-default'}`}
-                  >
-                    {hasRibbon && ribbonTitle && (
-                      <div class="absolute right-[-5px] 2xl:right-[-8px] rtl:right-auto rtl:left-[-8px] rtl:2xl:left-[-10px] top-[-5px] 2xl:top-[-10px] z-[1] h-[100px] w-[100px] overflow-hidden text-right">
-                        <span class="absolute top-[19px] right-[-21px] rtl:right-auto rtl:left-[-21px] block w-full rotate-45 rtl:-rotate-45 bg-success text-center text-[10px] font-bold uppercase leading-5 text-page shadow-[0_3px_10px_-5px_rgba(0,0,0,0.3)] before:absolute before:left-0 before:top-full before:z-[-1] before:border-[3px] before:border-r-transparent before:border-b-transparent before:border-l-success before:border-t-success before:content-[''] after:absolute after:right-0 after:top-full after:z-[-1] after:border-[3px] after:border-l-transparent after:border-b-transparent after:border-r-success after:border-t-success after:content-['']">
-                          {ribbonTitle}
-                        </span>
-                      </div>
-                    )}
-                    <div class="px-2 py-0">
-                      {title && (
-                        <h3 class="text-center text-xl font-semibold uppercase leading-6 tracking-wider mb-2">
-                          {title}
-                        </h3>
-                      )}
-                      {subtitle && (
-                        <p class="font-light sm:text-base text-gray-600 dark:text-muted min-h-[3rem]">{subtitle}</p>
-                      )}
-                      <div class="my-8 monthly-price">
-                        {pricePrefix && (
-                          <span class="block text-base lowercase text-center text-gray-600 dark:text-muted">
-                            {pricePrefix}
-                          </span>
-                        )}
-                        <div class="flex items-center justify-center text-center mb-1">
-                          <div role="status" class="loading-price">
-                            <svg
-                              aria-hidden="true"
-                              class="w-8 h-8 mr-2 text-gray-200 animate-spin dark:text-subtle fill-primary"
-                              viewBox="0 0 100 101"
-                              fill="none"
-                              xmlns="http://www.w3.org/2000/svg"
-                            >
-                              <path
-                                d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z"
-                                fill="currentColor"
-                              />
-                              <path
-                                d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z"
-                                fill="currentFill"
-                              />
-                            </svg>
-                            <span class="sr-only">loading...</span>
-                          </div>
-                          <span
-                            id={`price-monthly-number-${id}`}
-                            class={`text-6xl font-extrabold price-number hidden`}
-                            data-free-amount={priceMonthly === 0 || priceMonthly === '0' ? '0' : undefined}
-                          >
-                            ${priceMonthly}
-                          </span>
-                        </div>
-                        <span class="text-base leading-6 lowercase text-gray-600 dark:text-muted price-term">
-                          Per Month
-                        </span>
-                        {priceNote && <p class="mt-2 text-sm text-gray-600 dark:text-muted">{priceNote}</p>}
-                      </div>
-                      {items && (
-                        <ul role="list" class="my-8 md:my-10 space-y-2 text-left">
-                          {items.map(
-                            ({ description, icon, unavailable, partlyAvailable, info }, itemIndex) =>
-                              description && (
-                                <li class="mb-1.5 flex items-start space-x-3 leading-7">
-                                  {!unavailable && !partlyAvailable && (
-                                    <div class="rounded-full bg-primary mt-1">
-                                      <Icon
-                                        name={icon ? icon : 'tabler:check'}
-                                        class="w-5 h-5 font-bold p-1 text-white"
-                                      />
-                                    </div>
-                                  )}
-                                  {unavailable && (
-                                    <div class="rounded-full bg-emphasized mt-1 w-min">
-                                      <Icon name={'tabler:x'} class="w-5 h-5 font-bold p-1 text-muted" />
-                                    </div>
-                                  )}
-                                  {partlyAvailable && (
-                                    <div class="rounded-full bg-warning mt-1 w-min">
-                                      <Icon name={'tabler:exclamation-mark'} class="w-5 h-5 font-bold p-1 text-page" />
-                                    </div>
-                                  )}
-                                  <span class="inline-flex flex-wrap items-center gap-1">
-                                    {description}
-                                    {info && (
-                                      <button
-                                        type="button"
-                                        class="inline-flex rounded text-muted hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-                                        aria-label={`About ${info.title.toLowerCase()}`}
-                                        aria-expanded="false"
-                                        popovertarget={`info-popover-${id}-${itemIndex}`}
-                                      >
-                                        <Icon name="tabler:help" class="w-4 h-4" />
-                                      </button>
-                                    )}
-                                  </span>
-                                  {info && (
-                                    <div
-                                      id={`info-popover-${id}-${itemIndex}`}
-                                      popover
-                                      tabindex="-1"
-                                      class="fixed inset-auto m-0 w-80 max-w-[calc(100vw-2.5rem)] rounded-lg border border-gray-200 bg-white p-4 text-left text-default shadow-lg dark:border-border-default dark:bg-panel"
-                                    >
-                                      <div class="flex items-start justify-between gap-2">
-                                        <h4 class="text-sm font-semibold">{info.title}</h4>
-                                        <button
-                                          type="button"
-                                          class="text-muted hover:text-primary"
-                                          aria-label={`Close ${info.title.toLowerCase()} info`}
-                                          popovertarget={`info-popover-${id}-${itemIndex}`}
-                                          popovertargetaction="hide"
-                                        >
-                                          <Icon name="tabler:x" class="w-4 h-4" />
-                                        </button>
-                                      </div>
-                                      <p class="mt-2 text-sm text-muted">{info.body}</p>
-                                    </div>
-                                  )}
-                                </li>
-                              )
-                          )}
-                        </ul>
-                      )}
-                      {capacityScale && capacityScale.length > 0 && (
-                        <details
-                          class="capacity-disclosure mb-6 rounded-lg border border-gray-200 bg-gray-50 text-left dark:border-border-default dark:bg-emphasized"
+  <section class="comparison-section mt-8" aria-labelledby="compare-plans-title">
+    <div class="mb-5">
+      <h2 id="compare-plans-title" class="text-2xl font-semibold">Compare plans</h2>
+      <p class="mt-2 text-gray-600 dark:text-muted">See what's included in each plan.</p>
+    </div>
+    <div class="comparison-shell overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-border-default dark:bg-panel">
+      <div class="plan-header">
+        <div class="plan-header-intro" aria-hidden="true"></div>
+        {prices.map(({ id, title, priceMonthly, priceYearly, pricePrefix, callToAction, hasRibbon, ribbonTitle }) => (
+          <div class="plan-summary">
+            <div class="plan-title flex min-h-[2.75rem] flex-wrap items-center gap-2 max-sm:justify-center">
+              <h3 class="text-lg font-semibold">{title}</h3>
+              {hasRibbon && ribbonTitle && <span class="rounded-full bg-blue-600/20 px-2 py-1 text-sm font-semibold text-blue-700 dark:text-blue-200">{ribbonTitle}</span>}
+            </div>
+            <div class="monthly-price mb-4 mt-3 w-full">
+              <div class="flex flex-wrap items-baseline gap-1 max-sm:justify-center">
+                {pricePrefix && <span class="team-price-prefix text-sm text-gray-600 dark:text-muted">{pricePrefix}</span>}
+                {id !== 'free' && <span role="status" class="loading-price text-sm text-gray-600 dark:text-muted">Loading…</span>}
+                <span id={`price-monthly-number-${id}`} class={`price-number text-2xl font-semibold ${id === 'free' ? '' : 'hidden'}`} data-free-amount={id === 'free' ? '0' : undefined}>${priceMonthly}</span>
+              </div>
+              <span class="price-term text-sm text-gray-600 dark:text-muted">per month</span>
+            </div>
+            {callToAction && typeof callToAction !== 'string' && callToAction.href && (
+              <a id={`price-cta-${id}`} class={`plan-action ${hasRibbon ? 'plan-action-featured' : ''}`} href={callToAction.href} target="_blank" rel="noopener noreferrer">{callToAction.text}</a>
+            )}
+          </div>
+        ))}
+      </div>
+      <table role="table" class="comparison-table w-full text-left text-sm">
+        <caption class="sr-only">Plan features and limits</caption>
+        <thead role="rowgroup" class="bg-gray-50 dark:bg-emphasized">
+          <tr role="row">
+            <th role="columnheader" scope="col">Feature</th><th id="plan-free" role="columnheader" scope="col">Free</th><th id="plan-personal" role="columnheader" scope="col">Personal</th><th id="plan-team" role="columnheader" scope="col" class="team-column">Team</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          <tr role="row" class="comparison-group"><th role="rowheader" scope="row" colspan="4">Feeds</th></tr>
+          <tr role="row"><th id="feature-row-0" role="rowheader" scope="row">Feed slots</th><td role="cell" headers="feature-row-0 plan-free" data-plan="Free">3</td><td role="cell" headers="feature-row-0 plan-personal" data-plan="Personal">35</td><td role="cell" headers="feature-row-0 plan-team" class="team-column" data-plan="Team"><span class="capacity-value"><span class="comparison-team-feeds">70</span><button type="button" id="open-team-capacity" class="capacity-adjust text-link underline" aria-haspopup="dialog" aria-controls="team-capacity">Change<span class="sr-only"> Team feed capacity</span></button></span><span class="capacity-range text-sm text-gray-600 dark:text-muted">Scales up to {maxTeamCapacity.toLocaleString('en-US')}</span></td></tr>
+          <tr role="row"><th id="feature-row-1" role="rowheader" scope="row">Regular feed refresh</th><td role="cell" headers="feature-row-1 plan-free" data-plan="Free">Every 20 minutes</td><td role="cell" headers="feature-row-1 plan-personal" data-plan="Personal">Every 2 minutes</td><td role="cell" headers="feature-row-1 plan-team" class="team-column" data-plan="Team">Every 2 minutes</td></tr>
+          <tr role="row"><th id="feature-row-2" role="rowheader" scope="row">Premium feeds <span class="feature-description">Track Twitter/X, Instagram, and TikTok profiles without an RSS link. Each premium feed counts as one of your feed slots.</span></th><td role="cell" headers="feature-row-2 plan-free" data-plan="Free">{premiumFeedPolicy.freePersonal.slots}</td><td role="cell" headers="feature-row-2 plan-personal" data-plan="Personal">{premiumFeedPolicy.personal.slots}</td><td role="cell" headers="feature-row-2 plan-team" class="team-column comparison-team-premium" data-plan="Team">{premiumFeedsForCapacity(70)}</td></tr>
+          <tr role="row"><th id="feature-row-3" role="rowheader" scope="row">Premium feed refresh</th><td role="cell" headers="feature-row-3 plan-free" data-plan="Free">{freePremiumRefresh}</td><td role="cell" headers="feature-row-3 plan-personal" data-plan="Personal">{personalPremiumRefresh}</td><td role="cell" headers="feature-row-3 plan-team" class="team-column" data-plan="Team">{paidPremiumRefresh}</td></tr>
+          <tr role="row"><th id="feature-row-4" role="rowheader" scope="row">Articles per day, per feed</th><td role="cell" headers="feature-row-4 plan-free" data-plan="Free">50</td><td role="cell" headers="feature-row-4 plan-personal" data-plan="Personal">1,000</td><td role="cell" headers="feature-row-4 plan-team" class="team-column" data-plan="Team">1,000</td></tr>
+          <tr role="row" class="comparison-group"><th role="rowheader" scope="row" colspan="4">Delivery and collaboration</th></tr>
+          <tr role="row"><th id="feature-row-5" role="rowheader" scope="row">Branded message delivery <span class="feature-description">Send feed messages to Discord using your own name and avatar.</span></th><td role="cell" headers="feature-row-5 plan-free" data-plan="Free"><span class="availability unavailable"><Icon name="tabler:minus" class="h-4 w-4" aria-hidden="true" /></span><span class="sr-only">Not included</span></td><td role="cell" headers="feature-row-5 plan-personal" data-plan="Personal"><span class="availability available"><Icon name="tabler:check" class="h-4 w-4" aria-hidden="true" /></span><span class="sr-only">Included</span></td><td role="cell" headers="feature-row-5 plan-team" class="team-column" data-plan="Team"><span class="availability available"><Icon name="tabler:check" class="h-4 w-4" aria-hidden="true" /></span><span class="sr-only">Included</span></td></tr>
+          <tr role="row"><th id="feature-row-6" role="rowheader" scope="row">Custom placeholders</th><td role="cell" headers="feature-row-6 plan-free" data-plan="Free"><span class="availability unavailable"><Icon name="tabler:minus" class="h-4 w-4" aria-hidden="true" /></span><span class="sr-only">Not included</span></td><td role="cell" headers="feature-row-6 plan-personal" data-plan="Personal"><span class="availability available"><Icon name="tabler:check" class="h-4 w-4" aria-hidden="true" /></span><span class="sr-only">Included</span></td><td role="cell" headers="feature-row-6 plan-team" class="team-column" data-plan="Team"><span class="availability available"><Icon name="tabler:check" class="h-4 w-4" aria-hidden="true" /></span><span class="sr-only">Included</span></td></tr>
+          <tr role="row"><th id="feature-row-7" role="rowheader" scope="row">Shared workspace</th><td role="cell" headers="feature-row-7 plan-free" data-plan="Free"><span class="availability unavailable"><Icon name="tabler:minus" class="h-4 w-4" aria-hidden="true" /></span><span class="sr-only">Not included</span></td><td role="cell" headers="feature-row-7 plan-personal" data-plan="Personal"><span class="availability unavailable"><Icon name="tabler:minus" class="h-4 w-4" aria-hidden="true" /></span><span class="sr-only">Not included</span></td><td role="cell" headers="feature-row-7 plan-team" class="team-column" data-plan="Team">Unlimited teammates</td></tr>
+          <tr role="row"><th id="feature-row-8" role="rowheader" scope="row">Rich content from article pages <span class="feature-description">Pull extra images, links, or thumbnails from each linked article's own webpage. Available on feeds with fewer than 51 articles.</span></th><td role="cell" headers="feature-row-8 plan-free" data-plan="Free"><span class="availability unavailable"><Icon name="tabler:minus" class="h-4 w-4" aria-hidden="true" /></span><span class="sr-only">Not included</span></td><td role="cell" headers="feature-row-8 plan-personal" data-plan="Personal"><span class="availability unavailable"><Icon name="tabler:minus" class="h-4 w-4" aria-hidden="true" /></span><span class="sr-only">Not included</span></td><td role="cell" headers="feature-row-8 plan-team" class="team-column" data-plan="Team"><span class="availability available"><Icon name="tabler:check" class="h-4 w-4" aria-hidden="true" /></span><span class="sr-only">Included</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {prices.map(({ id, capacityScale }) => (
+                      capacityScale && capacityScale.length > 0 && (
+                        <dialog id="team-capacity" aria-labelledby="team-capacity-title" class="capacity-dialog rounded-xl border border-gray-200 bg-white p-0 text-default shadow-xl dark:border-border-default dark:bg-panel">
+                        <div
+                          class="capacity-disclosure text-left"
                           data-capacity-card={id}
                           data-capacity-options={JSON.stringify(capacityScale)}
                           data-premium-ladder={JSON.stringify(PREMIUM_FEED_LADDER)}
                           data-min-capacity={capacityScale[0]}
                           data-max-capacity={capacityScale[capacityScale.length - 1]}
                         >
-                          <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-medium">
-                            <span>
-                              Add more feeds &middot;{' '}
-                              <span class="capacity-summary-price text-link">from &hellip;</span>
-                            </span>
-                            <svg
-                              class="capacity-chevron h-4 w-4 text-muted transition-transform"
-                              viewBox="0 0 20 20"
-                              fill="currentColor"
-                              aria-hidden="true"
-                            >
-                              <path
-                                fill-rule="evenodd"
-                                d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
-                                clip-rule="evenodd"
-                              />
-                            </svg>
-                          </summary>
+                          <div class="flex items-center justify-between gap-4 px-4 py-4">
+                            <h2 id="team-capacity-title" class="text-lg font-semibold">Adjust Team capacity</h2>
+                            <form method="dialog"><button type="submit" aria-label="Close Team capacity" class="rounded p-2 text-muted hover:text-primary"><Icon name="tabler:x" class="h-5 w-5" /></button></form>
+                          </div>
                           <div class="border-t border-gray-200 px-4 pb-4 pt-3 dark:border-border-default">
+                            <p class="mb-3 text-sm text-gray-600 dark:text-muted">Choose from {capacityScale[0].toLocaleString('en-US')} to {maxTeamCapacity.toLocaleString('en-US')} feeds.</p>
                             <p class="block text-sm text-gray-600 dark:text-muted">
                               <span class="capacity-feeds font-semibold text-link">{capacityScale[0]}</span> feeds for{' '}
                               <span class="capacity-price font-semibold text-link">&hellip;</span>{' '}
                               <span class="capacity-term lowercase">per month</span>
                             </p>
-                            <p class="capacity-premium mt-1 text-xs text-gray-600 dark:text-muted">
+                            <p class="capacity-premium mt-1 text-sm text-gray-600 dark:text-muted">
                               Includes {premiumFeedsForCapacity(capacityScale[0])} premium feeds.
                             </p>
                             <p class="capacity-announcement sr-only" aria-live="polite" aria-atomic="true"></p>
@@ -300,101 +233,26 @@ const premiumFeedsForCapacity = (capacity: number) =>
                                   value={capacityScale[0]}
                                   inputmode="numeric"
                                 />
-                                <p class="capacity-helper mt-1 text-xs text-gray-600 dark:text-muted" aria-live="polite">
+                                <p class="capacity-helper mt-1 text-sm text-gray-600 dark:text-muted" aria-live="polite">
                                   Choose a whole number from {capacityScale[0]} to {capacityScale[capacityScale.length - 1].toLocaleString('en-US')} feeds.
                                 </p>
                               </div>
                             </div>
-                            <p class="mt-3 text-xs text-gray-600 dark:text-muted">
+                            <p class="mt-3 text-sm text-gray-600 dark:text-muted">
                               Set your capacity when you create the workspace. Works solo; invite people later.
                             </p>
+                            <form method="dialog" class="mt-4 flex justify-end"><button type="submit" class="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Done</button></form>
                           </div>
-                        </details>
-                      )}
-                    </div>
-                    {callToAction && (
-                      <div class={`flex justify-center`}>
-                        {typeof callToAction === 'string' ? (
-                          <Fragment set:html={callToAction} />
-                        ) : (
-                          callToAction &&
-                          callToAction.href && (
-                            <Button
-                              {...(hasRibbon ? { variant: 'primary' } : {})}
-                              {...callToAction}
-                              id={`price-cta-${id}`}
-                              target="_blank"
-                            />
-                          )
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )
-          )
-      }
-    </div>
-  </div>
-
-  <div class="text-center text-muted mt-4 text-xs">
-    Premium feeds track sources without RSS feeds. Currently supported: Twitter/X and Instagram. Paste a profile
-    URL and MonitoRSS delivers new posts to Discord. They count as regular feed slots and are checked about once
-    per hour.
-  </div>
+                        </div>
+                        </dialog>
+                      )
+  ))}
 
   <div class="text-center text-muted mt-4">
     The checkout process is handled by our reseller and Merchant of Record, Paddle.com, who also handles
     subscription-related inquiries.
   </div>
 </WidgetWrapper>
-<script is:inline>
-  // Pricing info popovers run on the native Popover API (light dismiss and
-  // Escape are free). Top-layer elements position against the viewport, so the
-  // script also places each popover under its trigger (flipping above when the
-  // viewport bottom is near), syncs trigger aria-expanded, moves focus in on
-  // open and back to the trigger after a keyboard close, and closes on scroll.
-  document
-    .querySelectorAll('button[popovertarget]:not([popovertargetaction])')
-    .forEach(function (trigger) {
-      var pop = document.getElementById(trigger.getAttribute('popovertarget'));
-      if (!pop || !pop.hasAttribute('popover')) return;
-      pop.addEventListener('beforetoggle', function (event) {
-        trigger.setAttribute('aria-expanded', event.newState === 'open' ? 'true' : 'false');
-      });
-      pop.addEventListener('toggle', function (event) {
-        if (event.newState === 'open') {
-          var rect = trigger.getBoundingClientRect();
-          var top =
-            rect.bottom + pop.offsetHeight + 8 > window.innerHeight
-              ? rect.top - pop.offsetHeight - 8
-              : rect.bottom + 8;
-          pop.style.top = Math.max(8, top) + 'px';
-          pop.style.left =
-            Math.max(
-              8,
-              Math.min(rect.left, document.documentElement.clientWidth - pop.offsetWidth - 8),
-            ) + 'px';
-          pop.focus();
-        } else if (
-          document.activeElement === document.body ||
-          document.activeElement === pop
-        ) {
-          trigger.focus();
-        }
-      });
-    });
-  window.addEventListener(
-    'scroll',
-    function () {
-      document.querySelectorAll(':popover-open').forEach(function (pop) {
-        pop.hidePopover();
-      });
-    },
-    { passive: true },
-  );
-</script>
 <script is:inline src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
 
 <script is:inline>
@@ -404,8 +262,6 @@ const premiumFeedsForCapacity = (capacity: number) =>
   };
 
   // tier1 = Personal base price; tier2 = Team base price (the 70-feed workspace).
-  // The Team card shows tier2 as its "from" anchor and adds the same per-feed
-  // overage used by the app's capacity picker.
   var monthlyPriceIds = ['pri_01hb3f68thdjksrra9c9aky680', 'pri_01hbnmmra6kxk0k8c8arkqv6xf'];
   var yearlyPriceIds = ['pri_01hbnmkcspvd0nqaw5jecxagna', 'pri_01hbnmnb33yp8symhtn9zdvgh3'];
 
@@ -416,7 +272,7 @@ const premiumFeedsForCapacity = (capacity: number) =>
   var cachedResponses = {};
 
   // eslint-disable-next-line no-undef
-  Paddle.Setup({
+  if (typeof Paddle !== 'undefined') Paddle.Setup({
     token: 'live_fb886090792caaa1fd734939496',
   });
 
@@ -431,40 +287,10 @@ const premiumFeedsForCapacity = (capacity: number) =>
       return;
     }
 
-    var maxYearlyCharLength = Math.max(
-      ...productsOfCurrency
-        .flatMap((p) => p.prices.filter((p) => p.interval === 'year'))
-        .map((p) => p.formattedPrice.length)
-    );
-
-    var getTextSizeFromLength = () => {
-      if (maxYearlyCharLength < 9) {
-        return 'text-6xl';
-      } else if (maxYearlyCharLength < 10) {
-        return 'text-5xl';
-      } else {
-        return 'text-4xl';
-      }
-    };
-
-    var idealFontSize = getTextSizeFromLength();
-
     productsOfCurrency.forEach((product) => {
       var monthlyPrice = product?.prices.find((p) => p.interval === 'month')?.formattedPrice;
       var yearlyPrice = product?.prices.find((p) => p.interval === 'year')?.formattedPrice;
       var monthlyElem = document.querySelector(`#price-monthly-number-${product.id}`);
-      var allPriceElems = document.querySelectorAll(`.price-number`);
-
-      allPriceElems.forEach((elem) => {
-        var currentTextClass = getCurrentTextClass(elem);
-
-        if (currentTextClass) {
-          elem.classList.remove(currentTextClass);
-        }
-
-        elem.classList.add(idealFontSize);
-      });
-
       if (monthlyElem) {
         if (monthlyPrice) {
           monthlyElem.innerHTML = monthlyPrice;
@@ -548,7 +374,7 @@ const premiumFeedsForCapacity = (capacity: number) =>
       elem.classList.remove('hidden');
     });
 
-    document.querySelectorAll('.price-number').forEach((elem) => {
+    document.querySelectorAll('.price-number:not([data-free-amount])').forEach((elem) => {
       elem.classList.add('hidden');
     });
 
@@ -576,6 +402,8 @@ const premiumFeedsForCapacity = (capacity: number) =>
     var productsArray = Object.values(products);
 
     setPriceDisplays(productsArray);
+    var teamConfig = getTeamCapacityConfig();
+    if (teamConfig) renderTeamCapacity(selectedTeamCapacity(teamConfig) || teamConfig.min, term === 'yearly' ? 'year' : 'month');
 
     productsArray.forEach(({ id, prices }) => {
       // A capacity-scaled card prices off the workspace base, but the chosen
@@ -698,18 +526,22 @@ const premiumFeedsForCapacity = (capacity: number) =>
     var priceElem = config.disclosure.querySelector('.capacity-price');
     var termElem = config.disclosure.querySelector('.capacity-term');
     var premiumElem = config.disclosure.querySelector('.capacity-premium');
-    var summaryPriceElem = config.disclosure.querySelector('.capacity-summary-price');
     var pricing = teamCapacityPricing[interval];
 
     if (!feedsElem || !priceElem || !termElem) return;
 
     feedsElem.textContent = new Intl.NumberFormat().format(feeds);
+    var comparisonFeeds = document.querySelector('.comparison-team-feeds');
+    var comparisonPremium = document.querySelector('.comparison-team-premium');
+    if (comparisonFeeds) comparisonFeeds.textContent = new Intl.NumberFormat().format(feeds);
+    if (comparisonPremium) comparisonPremium.textContent = String(premiumFeedsForCapacity(config, feeds));
+    var teamPrefix = document.querySelector('.team-price-prefix');
+    if (teamPrefix) teamPrefix.classList.toggle('hidden', feeds !== config.min);
     termElem.textContent = interval === 'year' ? 'per year' : 'per month';
     if (premiumElem) premiumElem.textContent = 'Includes ' + premiumFeedsForCapacity(config, feeds) + ' premium feeds.';
 
     if (!pricing) {
       priceElem.textContent = '…';
-      if (summaryPriceElem) summaryPriceElem.textContent = 'from …';
       if (shouldAnnounce) config.disclosure.dataset.announceOnPrice = String(feeds);
       return;
     }
@@ -719,7 +551,12 @@ const premiumFeedsForCapacity = (capacity: number) =>
       pricing.currencyCode,
     );
     priceElem.textContent = formattedPrice;
-    if (summaryPriceElem) summaryPriceElem.textContent = 'from ' + formatMinorUnitTotal(pricing.base, pricing.currencyCode);
+    var teamPrice = document.getElementById('price-monthly-number-' + config.disclosure.dataset.capacityCard);
+    if (teamPrice) {
+      teamPrice.textContent = formattedPrice;
+      teamPrice.classList.remove('hidden');
+      teamPrice.closest('.monthly-price')?.querySelector('.loading-price')?.classList.add('hidden');
+    }
 
     if (shouldAnnounce) {
       var announcement = config.disclosure.querySelector('.capacity-announcement');
@@ -751,19 +588,15 @@ const premiumFeedsForCapacity = (capacity: number) =>
     var selected = selectedTeamCapacity(config) || config.min;
     renderTeamCapacity(selected, interval);
 
-    try {
-      await previewTeamCapacityPricing(interval, config);
-    } catch (err) {
-      // eslint-disable-next-line no-console
+    previewTeamCapacityPricing(interval, config).then(function () {
+      var liveInterval = document.getElementById('termToggle')?.checked ? 'year' : 'month';
+      var selectedFeeds = selectedTeamCapacity(config) || config.min;
+      var shouldAnnounce = config.disclosure.dataset.announceOnPrice === String(selectedFeeds);
+      if (shouldAnnounce) delete config.disclosure.dataset.announceOnPrice;
+      renderTeamCapacity(selectedFeeds, liveInterval, shouldAnnounce);
+    }).catch(function (err) {
       console.error('Failed to preview Team capacity prices', interval, err);
-    }
-
-    var liveInterval = document.getElementById('termToggle')?.checked ? 'year' : 'month';
-    var selectedFeeds = selectedTeamCapacity(config) || config.min;
-    var shouldAnnounce = config.disclosure.dataset.announceOnPrice === String(selectedFeeds);
-
-    if (shouldAnnounce) delete config.disclosure.dataset.announceOnPrice;
-    renderTeamCapacity(selectedFeeds, liveInterval, shouldAnnounce);
+    });
 
     if (config.disclosure.dataset.bound) return;
     config.disclosure.dataset.bound = 'true';
@@ -815,6 +648,19 @@ const premiumFeedsForCapacity = (capacity: number) =>
       if (event.key === 'Enter') this.blur();
     });
   }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var capacityDialog = document.getElementById('team-capacity');
+    document.getElementById('open-team-capacity')?.addEventListener('click', function () { capacityDialog?.showModal(); });
+    var planHeader = document.querySelector('.plan-header');
+    var comparisonShell = document.querySelector('.comparison-shell');
+    if (planHeader && comparisonShell && 'IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        comparisonShell.classList.toggle('show-sticky-plans', !entries[0].isIntersecting && entries[0].boundingClientRect.top < 0);
+      }, { rootMargin: '-68px 0px 0px 0px' }).observe(planHeader);
+    }
+    setupTeamCapacityPicker(document.getElementById('termToggle')?.checked ? 'year' : 'month');
+  });
 
   window.addEventListener('load', function () {
     var termToggle = document.getElementById('termToggle');

@@ -68,7 +68,7 @@ const currentPath = `/${trimSlash(new URL(Astro.url).pathname)}`
     ]}
   >
     <div class:list={[{ "mr-auto rtl:mr-0 rtl:ml-auto": position === "right" }, "flex justify-between"]}>
-      <a class="flex items-center" href={getHomePermalink()}>
+      <a class="header-brand flex items-center" href={getHomePermalink()}>
         <Logo />
       </a>
       <div class="flex items-center md:hidden gap-2">
@@ -178,3 +178,9 @@ const currentPath = `/${trimSlash(new URL(Astro.url).pathname)}`
     </div>
   </div>
 </header>
+
+<style>
+  @media (max-width: 359px) {
+    .header-brand > :global(span) { font-size: 1.125rem; margin-left: 0; }
+  }
+</style>
