@@ -2,6 +2,7 @@
 import Layout from '~/layouts/PageLayout.astro';
 
 import Pricing from '~/components/widgets/Pricing.astro';
+import { premiumFeedPolicy, formatPremiumRefreshLabel } from '~/utils/premium-feed-policy';
 import FAQs from '../components/widgets/FAQs.astro';
 import CallToAction from '~/components/widgets/CallToAction.astro';
 import PricingTable from '../components/widgets/PricingTable.astro';
@@ -30,29 +31,22 @@ enum Price {
         subtitle: 'Try it out, no strings attached.',
         items: [
           {
-            description: 'Track up to 3 feeds',
+            description: 'Up to 3 feeds',
+            detail: 'Regular feeds checked every 20 minutes',
             icon: 'tabler:check',
+          },
+          {
+            description: `Includes ${premiumFeedPolicy.freePersonal.slots} premium feed${premiumFeedPolicy.freePersonal.slots === 1 ? '' : 's'}`,
+            detail: formatPremiumRefreshLabel(Math.max(premiumFeedPolicy.freePersonal.minimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds)),
+            icon: 'tabler:check',
+            info: { title: 'Premium feeds', body: "Track Twitter/X, Instagram, and TikTok profiles without an RSS link. Each premium feed counts as one of your feed slots." },
           },
           {
             description: '50 articles per day, per feed',
             icon: 'tabler:check',
           },
-          {
-            description: 'Feeds checked every 20 minutes',
-            icon: 'tabler:check',
-          },
-          {
-            description: 'Branded message delivery',
-            unavailable: true,
-          },
-          {
-            description: 'Custom placeholders',
-            unavailable: true,
-          },
-          {
-            description: 'Premium feeds',
-            unavailable: true,
-          },
+          { description: 'Branded message delivery', info: { title: 'Branded message delivery', body: 'Send feed messages to Discord using your own name and avatar.' }, unavailable: true },
+          { description: 'Custom placeholders', unavailable: true },
         ],
         callToAction: {
           target: '_blank',
@@ -69,27 +63,22 @@ enum Price {
         subtitle: 'Track feeds on your own.',
         items: [
           {
-            description: 'Track 35 feeds',
+            description: 'Up to 35 feeds',
+            detail: 'Regular feeds checked every 2 minutes',
             icon: 'tabler:check',
+          },
+          {
+            description: `Includes ${premiumFeedPolicy.personal.slots} premium feeds`,
+            detail: formatPremiumRefreshLabel(Math.max(premiumFeedPolicy.personal.minimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds)),
+            icon: 'tabler:check',
+            info: { title: 'Premium feeds', body: "Track Twitter/X, Instagram, and TikTok profiles without an RSS link. Each premium feed counts as one of your feed slots." },
           },
           {
             description: '1,000 articles per day, per feed',
             icon: 'tabler:check',
           },
           {
-            description: 'Feeds checked every 2 minutes',
-            icon: 'tabler:check',
-          },
-          {
-            description: '2 premium feeds',
-            icon: 'tabler:check',
-            info: {
-              title: 'Premium feeds',
-              body: 'Track Twitter/X and Instagram profiles without an RSS link. Each premium feed counts as one of your feed slots and is checked about once per hour.',
-            },
-          },
-          {
-            description: 'Branded message delivery',
+            description: 'Branded message delivery', info: { title: 'Branded message delivery', body: 'Send feed messages to Discord using your own name and avatar.' },
             icon: 'tabler:check',
           },
           {
@@ -105,21 +94,39 @@ enum Price {
           href: 'https://my.monitorss.xyz',
           class: 'hover:border-border-control',
         },
-        hasRibbon: true,
-        ribbonTitle: 'popular',
       },
       {
         id: 'tier2',
         title: Price.Team,
+        hasRibbon: true,
+        ribbonTitle: 'Popular',
         priceMonthly: 10,
         priceYearly: 102,
         pricePrefix: 'from',
         subtitle: 'Open a shared workspace your team manages together.',
-        priceNote: 'Starts at 70 feeds and scales to 2,000. Add more anytime.',
         capacityScale: [70, 140, 300, 500, 1000, 2000],
         items: [
           {
-            description: 'Everything in Personal',
+            description: 'From 70 feeds',
+            detail: 'Regular feeds checked every 2 minutes',
+            icon: 'tabler:check',
+          },
+          {
+            description: `Includes ${premiumFeedPolicy.workspace[0].premiumSlots} premium feeds`,
+            detail: formatPremiumRefreshLabel(Math.max(premiumFeedPolicy.paidPlanMinimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds)),
+            icon: 'tabler:check',
+            info: { title: 'Premium feeds', body: "Track Twitter/X, Instagram, and TikTok profiles without an RSS link. Each premium feed counts as one of the workspace's feed slots. Higher capacity includes more premium feeds." },
+          },
+          {
+            description: '1,000 articles per day, per feed',
+            icon: 'tabler:check',
+          },
+          {
+            description: 'Branded message delivery', info: { title: 'Branded message delivery', body: 'Send feed messages to Discord using your own name and avatar.' },
+            icon: 'tabler:check',
+          },
+          {
+            description: 'Custom placeholders',
             icon: 'tabler:check',
           },
           {
@@ -127,20 +134,9 @@ enum Price {
             icon: 'tabler:check',
           },
           {
-            description: 'From 5 to 140 premium feeds',
-            icon: 'tabler:check',
-            info: {
-              title: 'Premium feeds',
-              body: "Track Twitter/X and Instagram profiles without an RSS link. Each premium feed counts as one of the workspace's feed slots and is checked about once per hour. Higher capacity includes more premium feeds.",
-            },
-          },
-          {
             description: 'Rich content from article pages',
             icon: 'tabler:check',
-            info: {
-              title: 'Rich content from article pages',
-              body: "Pull extra images, links, or thumbnails from each linked article's own webpage. Available on feeds with fewer than 51 articles.",
-            },
+            info: { title: 'Rich content from article pages', body: "Pull extra images, links, or thumbnails from each linked article's own webpage. Available on feeds with fewer than 51 articles." },
           },
         ],
         callToAction: {
@@ -203,7 +199,7 @@ enum Price {
       {
         title: 'What are premium feeds?',
         description:
-          'Premium feeds let you track sources that don’t publish RSS feeds. Currently supported: Twitter/X and Instagram. Paste a profile URL and MonitoRSS delivers new posts to your Discord. Each premium feed counts as one of your regular feed slots and is checked about once per hour. Personal plans include 2 premium feeds; workspaces scale from 5 up to 140 as capacity grows.',
+          'Premium feeds let you follow Twitter/X, Instagram, and TikTok profiles without an RSS link. Each premium feed uses one of your plan’s feed slots.',
       },
       {
         title: "Is a workspace overkill if it's just me?",

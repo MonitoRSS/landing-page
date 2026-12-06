@@ -128,6 +128,7 @@ export interface Stat {
 }
 
 export interface Item {
+  detail?: string;
   title?: string;
   description?: string;
   icon?: string;
